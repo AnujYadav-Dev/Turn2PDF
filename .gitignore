@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Builds and packages
+dist/
+dist-test/
+*.zip
+*.crx
+*.pem
+*.tsbuildinfo
+
+# Test results
+test-output/
+coverage/
+
+# Project backups contain captured pages
+*.flipbook
+
+# Logs
+*.log
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+.claude/
+
+# Editors and systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
