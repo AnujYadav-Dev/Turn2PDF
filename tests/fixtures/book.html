@@ -1,0 +1,55 @@
+<!doctype html><meta charset="utf-8"><title>Sample flipbook</title>
+<style>
+body{margin:0;background:#4b5563;font-family:Georgia,serif;height:100vh;overflow:hidden}
+#stage{position:absolute;left:120px;top:20px;width:560px;height:720px}
+.spread #stage{width:1000px;left:90px}
+.leaf{position:absolute;inset:0;background:#fff;color:#111;padding:40px;box-sizing:border-box;font-size:22px;line-height:1.6;transition:transform .5s}
+.spread .leaf{width:500px;right:auto}.spread .leaf.r{left:500px}
+.leaf h1{font-size:34px;margin:0 0 16px}.leaf.cover{background:#1e3a8a;color:#fff;inset:0 60px}
+.turning{transform:scaleX(.4)}
+.nav{position:absolute;top:360px;width:44px;height:44px;cursor:pointer}
+#p{left:20px}#n{right:20px}
+</style>
+<div id="stage"></div><button id="p" class="nav" aria-label="Previous">‹</button><button id="n" class="nav" title="Next page 1">›</button>
+<script>
+// Options: load=ms, spread, cover, canvas, untrusted (ignore scripted clicks), last, disable (Next is off on the last page), blank=page, from=page
+const q = new URLSearchParams(location.search), num = (k, d) => Number(q.get(k) ?? d);
+const spread = q.has('spread'), step = spread ? 2 : 1;
+let last = num('last', 40);
+let at = num('from', q.has('cover') ? 0 : 1);
+document.body.classList.toggle('spread', spread);
+const WORDS = 'amber bridge candle desert engine forest garden harbor island jungle kitchen ladder magnet needle orange pencil quartz river silver tunnel umbrella valley window yellow zebra'.split(' ');
+const text = (n) => { const w = (i) => WORDS[(n * 7 + i * 3) % WORDS.length]; return [`Chapter ${n}`, `The ${w(1)} stood near the ${w(2)} while a ${w(3)} moved past the old ${w(4)}. Every ${w(5)} has a story, and this ${w(6)} is number ${n} in the book.`]; };
+const leaf = (n, r) => q.has('hindi') ? '<div class="leaf" style="font-family:Nirmala UI,Mangal"><h1>भारत की पुस्तक</h1>यह एक सुंदर पुस्तक है। इस पुस्तक में बहुत सारी कहानियाँ हैं।</div>' : n === 0 ? '<div class="leaf cover"><h1>The Sample Book</h1>A cover page for testing</div>' : n === num('blank', -1) ? '<div class="leaf"></div>' : `<div class="leaf ${r ? 'r' : ''}"><h1>${text(n)[0]}</h1>${text(n)[1]}</div>`;
+const stage = document.getElementById('stage');
+let canvas;
+if (q.has('canvas')) { document.querySelectorAll('.nav').forEach((b) => b.remove()); canvas = document.createElement('canvas'); canvas.width = 800; canvas.height = 760; canvas.style.cssText = 'position:absolute;left:0;top:0'; document.body.append(canvas); }
+function draw() {
+  if (canvas) {
+    const c = canvas.getContext('2d'); c.fillStyle = '#4b5563'; c.fillRect(0, 0, 800, 760); c.fillStyle = '#fff'; c.fillRect(120, 20, 560, 720);
+    c.fillStyle = '#111'; c.font = '34px Georgia'; const [h, b] = text(at); c.fillText(h, 160, 90); c.font = '22px Georgia';
+    let y = 140, line = ''; for (const w of b.split(' ')) { if (c.measureText(line + w).width > 460) { c.fillText(line, 160, y); y += 34; line = ''; } line += w + ' '; } c.fillText(line, 160, y);
+    c.fillText('<', 40, 390); c.fillText('>', 740, 390); return;
+  }
+  stage.innerHTML = leaf(at) + (spread ? leaf(at + 1, true) : '');
+  document.getElementById('n').title = `Next page ${at}`;
+  document.getElementById('n').disabled = q.has('disable') && at + step > last;
+}
+let busy = false;
+function turn(d) {
+  const to = at + d * step;
+  if (busy || to < (q.has('cover') ? 0 : 1) || to > last) return;
+  busy = true; at = to; window.turns = (window.turns ?? 0) + 1;
+  const load = num('load', 0);
+  if (!canvas) stage.querySelectorAll('.leaf').forEach((l) => l.classList.add('turning'));
+  setTimeout(() => {
+    if (load && !canvas) stage.innerHTML = '<div class="leaf"></div>';
+    setTimeout(() => { draw(); busy = false; }, load);
+  }, canvas ? load : 500);
+}
+const ok = (e) => e.isTrusted || !q.has('untrusted');
+if (canvas) canvas.onclick = (e) => ok(e) && (e.clientX > 700 ? turn(1) : e.clientX < 100 && turn(-1));
+else { document.getElementById('n').onclick = (e) => ok(e) && turn(1); document.getElementById('p').onclick = (e) => ok(e) && turn(-1); }
+addEventListener('keydown', (e) => q.has('keys') && (e.keyCode === 39 ? turn(1) : e.keyCode === 37 && turn(-1)));
+draw();
+</script>
