@@ -1,6 +1,4 @@
-<img src="static/icons/128.png" alt="Turn2PDF logo" width="80">
-
-# Turn2PDF
+<h1><img src="static/icons/128.png" alt="" width="48" align="absmiddle"> Turn2PDF</h1>
 
 Turn2PDF is a free, open-source Chrome extension. Mark the page area and the Next button once. It turns the pages, captures them, reads the text and builds one searchable PDF.
 
