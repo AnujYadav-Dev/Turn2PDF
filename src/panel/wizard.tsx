@@ -9,7 +9,7 @@ import * as db from '../store/db';
 import { downloadLanguage, LANGUAGE_HOST, LANGUAGES, languageName, languageReady } from '../ocr/languages';
 import { openOcr, rateSharpness, recognizePage, type Sharpness } from '../ocr/ocr';
 import { cutPages, freeSpace, projectTab, resetRun, rotate, testNavigation } from './session';
-import { BlobImage, Button, bytes, Dialog, Icon, message, Note, Options } from './ui';
+import { BlobImage, Button, bytes, Dialog, Icon, message, Note, Options, FORMATS, WORD_NOTE } from './ui';
 
 export const STEPS = ['Cover', 'Page area', 'Buttons', 'Settings', 'Preview', 'Capture'];
 
@@ -284,6 +284,10 @@ function SettingsStep({ project, save, go }: StepProps) {
           {project.hasCover && <label class="field">Next presses from cover to starting page{num('coverPresses', coverOk)}</label>}
         </div>
         <div class="card"><SpeedField settings={s} onChange={set} /></div>
+        <div class="card stack">
+          <Options legend="Save as" name="format" value={s.format ?? 'pdf'} onPick={(format) => set({ format })} items={FORMATS} />
+          {s.format === 'docx' && <p class="small muted">{WORD_NOTE}</p>}
+        </div>
         <div class="card two">
           <label class="field">Text language
             <select value={s.language} onChange={(e) => set({ language: e.currentTarget.value })}>{LANGUAGES.map((l) => <option value={l.code} key={l.code}>{l.name}</option>)}</select>

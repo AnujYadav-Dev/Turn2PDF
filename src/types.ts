@@ -29,6 +29,7 @@ export type SpeedPreset = 'fast' | 'normal' | 'slow' | 'verySlow' | 'custom';
 export interface WaitTimes { delay: number; steady: number; max: number }
 
 export type Quality = 'best' | 'high' | 'small';
+export type Format = 'pdf' | 'docx';
 export type Rotation = 0 | 90 | 180 | 270;
 
 export interface Settings {
@@ -46,6 +47,8 @@ export interface Settings {
   wait: WaitTimes;
   language: string;
   quality: Quality;
+  /** File saved when the book is done. Projects from before version 1.2 do not have it and use PDF. */
+  format?: Format;
   rotation: Rotation;
 }
 
@@ -109,6 +112,9 @@ export interface PageRecord {
 export type SearchState = 'searchable' | 'partial' | 'none';
 export interface Verification { state: SearchState; pageCount: number; failedPages: string[]; textlessPages: string[] }
 
+/** The Word file made from the same pages. The file itself is in the Downloads folder. */
+export interface WordRecord { state: SearchState; failedPages: string[]; size: number; downloadId?: number; path?: string }
+
 export interface PdfRecord {
   projectId: string;
   blob: Blob;
@@ -119,6 +125,7 @@ export interface PdfRecord {
   downloadId?: number;
   path?: string;
   createdAt: number;
+  word?: WordRecord;
 }
 
 export interface SiteSetup { origin: string; area?: Area; nav: NavConfig; settings: Settings; savedAt: number }
@@ -132,5 +139,5 @@ export const SPEEDS: Record<Exclude<SpeedPreset, 'custom'>, WaitTimes> = {
 
 export const defaultSettings = (): Settings => ({
   startPage: 1, totalPages: 0, view: 'single', splitAt: 0.5, coverPresses: 1,
-  speed: 'normal', wait: { ...SPEEDS.normal }, language: 'eng', quality: 'high', rotation: 0,
+  speed: 'normal', wait: { ...SPEEDS.normal }, language: 'eng', quality: 'high', format: 'pdf', rotation: 0,
 });

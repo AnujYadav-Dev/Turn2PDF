@@ -10,7 +10,7 @@ export function packBackup(project: Project, pages: PageRecord[], pdf?: PdfRecor
   const screens = [coverScreen, startScreen, lastScreen];
   const strip = ({ image: _i, projectId: _d, ...rest }: PageRecord) => rest;
   let pdfInfo: Header['pdf'];
-  if (pdf) { const { blob: _b, projectId: _d, downloadId: _x, path: _y, ...rest } = pdf; pdfInfo = rest; }
+  if (pdf) { const { blob: _b, projectId: _d, downloadId: _x, path: _y, word: _w, ...rest } = pdf; pdfInfo = rest; }
   const header: Header = { project: plain as Project, pages: pages.map(strip), pdf: pdfInfo, sizes: { pages: pages.map((p) => p.image.size), pdf: pdf?.blob.size ?? 0, screens: screens.map((s) => s?.size ?? 0) } };
   const text = new TextEncoder().encode(JSON.stringify(header));
   const length = new Uint8Array(new Uint32Array([text.length]).buffer);
@@ -38,7 +38,7 @@ function settings(s: Settings): Settings {
     startPage: num(s?.startPage, 0, 1e5), totalPages: num(s.totalPages, 0, 1e5), openEnded: !!s.openEnded, view: pick(s.view, ['single', 'spread'] as const, 'single'),
     splitAt: num(s.splitAt, 0, 1), splitFixed: !!s.splitFixed, coverPresses: num(s.coverPresses, 0, 1000), speed: pick(s.speed, [...Object.keys(SPEEDS), 'custom'] as Settings['speed'][], 'normal'),
     wait: { delay: num(s.wait?.delay, 0, 60_000), steady: num(s.wait.steady, 0, 10_000), max: num(s.wait.max, 1000, 300_000) },
-    language: pick(s.language, ['eng', 'hin', 'fra', 'deu', 'spa'], d.language), quality: pick(s.quality, ['best', 'high', 'small'] as const, 'high'), rotation: pick(s.rotation, [0, 90, 180, 270] as const, 0),
+    language: pick(s.language, ['eng', 'hin', 'fra', 'deu', 'spa'], d.language), quality: pick(s.quality, ['best', 'high', 'small'] as const, 'high'), format: pick(s.format, ['pdf', 'docx'] as const, 'pdf'), rotation: pick(s.rotation, [0, 90, 180, 270] as const, 0),
   };
 }
 

@@ -3,6 +3,7 @@ import type { Worker } from 'tesseract.js';
 import * as db from '../store/db';
 import { chime, stayAwake } from './prefs';
 import { openOcr, plainText, recognizePage } from '../ocr/ocr';
+import { exportDocx } from '../docx/export';
 import { buildPdf } from '../pdf/build';
 import { encodeImage } from '../pdf/image';
 import { earlyReadingDone } from '../ocr/early';
@@ -12,7 +13,7 @@ import type { OcrResult, PageRecord, PdfRecord, Project } from '../types';
 
 pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
-export type Stage = { stage: 'ocr' | 'pdf' | 'check'; done: number; total: number };
+export type Stage = { stage: 'ocr' | 'pdf' | 'check' | 'word'; done: number; total: number };
 
 export async function openPdf(blob: Blob) {
   return pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), verbosity: 0 });
@@ -105,6 +106,20 @@ export async function savePdfFile(project: Project, pdf: PdfRecord): Promise<Pdf
   const next = { ...pdf, downloadId: id, path };
   await db.savePdf(next);
   return next;
+}
+
+/** Makes the Word file from the saved pages and puts it in the Downloads folder. */
+export async function saveWordFile(project: Project, pdf: PdfRecord, report: (s: Stage) => void = () => {}, signal?: AbortSignal): Promise<PdfRecord> {
+  const release = stayAwake();
+  try {
+    const pages = await db.getPages(project.id);
+    report({ stage: 'word', done: 0, total: pages.length });
+    const { blob, ...info } = await exportDocx(project, pages, (done) => report({ stage: 'word', done, total: pages.length }), signal);
+    const { id, path } = await download(blob, project.name + (pdf.partial ? ' (partial)' : ''), 'docx');
+    const next = { ...pdf, word: { ...info, downloadId: id, path } };
+    await db.savePdf(next);
+    return next;
+  } finally { release(); }
 }
 
 export async function saveText(project: Project) {

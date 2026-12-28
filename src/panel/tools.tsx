@@ -8,7 +8,7 @@ import { pixelsOf } from '../capture/tab';
 import { earlyReadingDone } from '../ocr/early';
 import { downloadLanguage, LANGUAGE_HOST, LANGUAGES, languageName, languageReady } from '../ocr/languages';
 import { resetRun, splitSavedPages } from './session';
-import { BlobImage, Button, Dialog, message, Note, Options, Progress } from './ui';
+import { BlobImage, Button, Dialog, message, Note, Options, Progress, FORMATS, WORD_NOTE } from './ui';
 
 /** Confirms the end of the book, and which half of the last spread is real. */
 export function FinishDialog({ project, onClose, onFinish }: { project: Project; onClose: () => void; onFinish: (count: number) => void }) {
@@ -52,10 +52,11 @@ export function MoreDialog({ project, onClose, onDone }: { project: Project; onC
   );
 }
 
-/** Makes the PDF again with another language or quality. No page is captured again. */
+/** Makes the file again with another format, language or quality. No page is captured again. */
 export function RebuildDialog({ project, onClose, onDone }: { project: Project; onClose: () => void; onDone: () => void }) {
   const [language, setLanguage] = useState(project.settings.language);
   const [quality, setQuality] = useState(project.settings.quality);
+  const [format, setFormat] = useState(project.settings.format ?? 'pdf');
   const [reread, setReread] = useState(false);
   const [ready, setReady] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -67,14 +68,16 @@ export function RebuildDialog({ project, onClose, onDone }: { project: Project; 
       if (!(await languageReady(language))) await downloadLanguage(language);
       await earlyReadingDone();
       if (reread || language !== project.settings.language) await db.resetOcr(project.id);
-      await db.updateProject(project.id, { settings: { ...project.settings, language, quality } });
+      await db.updateProject(project.id, { settings: { ...project.settings, language, quality, format } });
       resetRun(project.id);
       onDone();
     } catch (e) { setError(message(e)); setBusy(false); }
   };
   return (
-    <Dialog title="Change and rebuild PDF" onClose={() => !busy && onClose()}>
+    <Dialog title="Change and rebuild" onClose={() => !busy && onClose()}>
       <p>Your saved pages are used again. Nothing is captured.</p>
+      <Options legend="Save as" name="rebuild-format" value={format} onPick={setFormat} items={FORMATS} />
+      {format === 'docx' && <p class="small muted">{WORD_NOTE}</p>}
       <div class="two">
         <label class="field">Text language<select value={language} onChange={(e) => setLanguage(e.currentTarget.value)}>{LANGUAGES.map((l) => <option value={l.code} key={l.code}>{l.name}</option>)}</select></label>
         <label class="field">PDF quality<select value={quality} onChange={(e) => setQuality(e.currentTarget.value as Settings['quality'])}><option value="best">Best (no loss, large file)</option><option value="high">High</option><option value="small">Small file</option></select></label>
@@ -82,7 +85,7 @@ export function RebuildDialog({ project, onClose, onDone }: { project: Project; 
       {language === project.settings.language && <label class="check"><input type="checkbox" checked={reread} onChange={(e) => setReread(e.currentTarget.checked)} /><span>Read all text again<br /><span class="small muted">Useful for books made with an older version.</span></span></label>}
       {!ready && <Note>Reading {languageName(language)} needs a language file from {LANGUAGE_HOST}. Your pages are not sent anywhere.</Note>}
       {error && <Note kind="bad">{error}</Note>}
-      <div class="end"><Button disabled={busy} onClick={onClose}>Cancel</Button><Button kind="primary" busy={busy} onClick={go}>{ready ? 'Rebuild PDF' : 'Download and rebuild'}</Button></div>
+      <div class="end"><Button disabled={busy} onClick={onClose}>Cancel</Button><Button kind="primary" busy={busy} onClick={go}>{ready ? (format === 'docx' ? 'Rebuild Word file' : 'Rebuild PDF') : 'Download and rebuild'}</Button></div>
     </Dialog>
   );
 }

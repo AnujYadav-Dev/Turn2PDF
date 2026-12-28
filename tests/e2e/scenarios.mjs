@@ -1,4 +1,5 @@
-import { writeFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { strFromU8, unzipSync } from 'fflate';
 import { join } from 'node:path';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { button, check, configure, launch, openPanel, option, shots, stored } from './helpers.mjs';
@@ -82,6 +83,40 @@ export const scenarios = {
     const back = await stored(panel);
     check(back.count === 2 && back.project.name !== 'Open spread' && back.project.status === 'complete', `restored: ${JSON.stringify(back.project)}`);
     check(same(chapters(back), [1, 3, 4, 5]) && back.size === r.size, 'restored pages and PDF');
+  }),
+
+  // Word output with cover, heading, picture and blank page; then the PDF from the same project.
+  'word file': (base) => withBook(base, '/book.html?cover&pic=2&blank=3', async ({ book, panel }) => {
+    const w = await book.evaluate(() => innerWidth);
+    await configure(panel, book, { name: 'Word book', cover: [180, 20, 620, 740], area: AREA, next: [w - 42, 382], prev: [42, 382], pages: 4, format: 'Word', shot: async (n) => { if (n === 'settings') { await panel.getByText('Save as').scrollIntoViewIfNeeded(); await snap(panel, 'format'); } } });
+    await button(panel, 'Start capture').click();
+    await panel.getByText('The page looks empty').waitFor({ timeout: 60_000 });
+    await button(panel, 'Keep as a blank page').click();
+    await panel.getByText('Your Word file is ready').waitFor({ timeout: 100_000 });
+    await panel.getByText('Checked: all recognized text is in the Word file.').waitFor();
+    await snap(panel, 'word');
+    let r = await stored(panel);
+    check(r.word.state === 'searchable' && !r.path, `word result: ${JSON.stringify(r.word)}`);
+    copyFileSync(r.word.path, join(shots, 'sample.docx'));
+    const parts = unzipSync(new Uint8Array(readFileSync(r.word.path)));
+    const xml = strFromU8(parts['word/document.xml']);
+    const pages = xml.split('<w:bookmarkStart').slice(1);
+    check(pages.length === 5, `five book pages: ${pages.length}`);
+    check(same(pages.map((p) => (p.match(/<w:drawing>/g) ?? []).length), [1, 0, 1, 0, 0]), 'cover and one picture');
+    check([1, 2, 4].every((n) => new RegExp(`Chapter ${n}<`).test(pages[n]) && new RegExp(`number ${n} in the book\\.<`).test(pages[n])), 'text of each page');
+    check((xml.match(/Heading[12]"/g) ?? []).length >= 3, 'chapter titles are headings');
+    check(pages[2].indexOf('number 2 in') < pages[2].indexOf('<w:drawing>') && pages[2].indexOf('<w:drawing>') < pages[2].indexOf('sample landscape'), 'picture stands between its paragraphs');
+    await button(panel, 'Save PDF').click();
+    await button(panel, 'Show PDF').waitFor();
+    await button(panel, 'Change and rebuild').click();
+    await option(dialog(panel), 'PDF').click();
+    await button(panel, 'Rebuild PDF').click();
+    await done(panel);
+    r = await stored(panel);
+    check(r.verification.state === 'searchable' && r.path, 'PDF from the same pages');
+    await button(panel, 'Save as Word').click();
+    await panel.getByText('Word file saved').waitFor({ timeout: 30_000 });
+    await snap(panel, 'pdf-result');
   }),
 
   // A spread captured in the wrong mode is repaired without capturing again.

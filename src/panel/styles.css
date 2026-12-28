@@ -65,6 +65,7 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
 .steps .now { color: var(--text); font-weight: 600; }
 .steps .now b { border-color: var(--primary); color: var(--tint-text); background: var(--tint); }
 
+.note { overflow-wrap: anywhere; }
 .note { display: flex; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--tint); color: var(--tint-text); }
 .note svg { margin-top: 1px; }
 .note.ok { background: var(--ok-bg); color: var(--ok); }

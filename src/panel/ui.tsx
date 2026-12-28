@@ -1,3 +1,4 @@
+import type { Format } from '../types';
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 
@@ -50,3 +51,6 @@ export const Progress = ({ value, label }: { value: number; label: string }) => 
 export const bytes = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : n < 1024 ** 3 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(1)} GB`);
 export const duration = (ms: number) => { const s = Math.round(ms / 1000); return s < 60 ? `${Math.max(1, s)} sec` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`; };
 export const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export const FORMATS: { id: Format; label: string; hint: string }[] = [{ id: 'pdf', label: 'PDF', hint: 'Looks like the book' }, { id: 'docx', label: 'Word (DOCX)', hint: 'Easy to edit' }];
+export const WORD_NOTE = 'Text becomes editable, with headings and pictures. Columns, fonts and colours are not copied. You can still save a PDF later.';

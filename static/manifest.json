@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Turn2PDF",
-  "version": "1.1.0",
-  "description": "Capture page-by-page online documents you may copy, and save them as one searchable PDF. Your pages stay on your computer.",
+  "version": "1.2.0",
+  "description": "Capture page-by-page online documents you may copy, and save them as a searchable PDF or Word file. Pages stay on your computer.",
   "minimum_chrome_version": "120",
   "permissions": ["activeTab", "scripting", "sidePanel", "storage", "unlimitedStorage", "downloads", "power"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],

@@ -5,7 +5,7 @@ import { recapture, runFor, resetRun } from './session';
 import { FINISH_LABEL } from '../runner/runner';
 import { isDoubtful } from '../ocr/ocr';
 import { FinishDialog, MoreDialog, RebuildDialog, SplitDialog } from './tools';
-import { download, openPdf, processProject, saveBackup, savePdfFile, saveText, type Stage } from './process';
+import { download, openPdf, processProject, saveBackup, savePdfFile, saveText, saveWordFile, type Stage } from './process';
 import { Stepper } from './wizard';
 import { BlobImage, Button, bytes, Dialog, duration, message, Note, Progress } from './ui';
 
@@ -31,6 +31,7 @@ export function CaptureScreen({ project, refresh, home, edit, view, autoBuild, b
   const total = p.settings.totalPages, done = p.completed, open = !!p.settings.openEnded, all = !open && done >= total && done > 0 && (!p.hasCover || p.coverDone);
   useEffect(() => { void db.getPage(p.id, done - 1).then(setLastPage); }, [done, p.id]);
 
+  const word = p.settings.format === 'docx', kind = word ? 'Word file' : 'PDF';
   const finish = async (partial: boolean) => {
     setError(''); abort.current = new AbortController(); setStage({ stage: 'ocr', done: 0, total: 1 });
     try {
@@ -38,7 +39,11 @@ export function CaptureScreen({ project, refresh, home, edit, view, autoBuild, b
       const pdf = await processProject(fresh, partial, setStage, abort.current.signal);
       resetRun(project.id);
       let note = '';
-      try { await savePdfFile(fresh, pdf); } catch (e) { note = message(e); }
+      // The PDF is always kept in the project, so the other format is one click away.
+      try {
+        if (fresh.settings.format === 'docx') await saveWordFile(fresh, pdf, setStage, abort.current.signal);
+        else await savePdfFile(fresh, pdf);
+      } catch (e) { note = message(e); }
       await refresh();
       if (note) console.warn(note);
       view('result');
@@ -66,13 +71,13 @@ export function CaptureScreen({ project, refresh, home, edit, view, autoBuild, b
   }, [run]);
 
   if (stage) {
-    const label = { ocr: 'Reading the text', pdf: 'Building the PDF', check: 'Checking the PDF' }[stage.stage];
+    const label = { ocr: 'Reading the text', pdf: word ? 'Preparing the pages' : 'Building the PDF', check: word ? 'Checking the text' : 'Checking the PDF', word: 'Building the Word file' }[stage.stage];
     return (
       <main>
         <h2>{label}</h2>
         <div class="card stack">
           <Progress value={stage.total ? stage.done / stage.total : 0} label={label} />
-          <p class="muted num">{stage.stage === 'check' ? 'Opening the finished PDF to confirm its text.' : `${stage.done} of ${stage.total} pages`}</p>
+          <p class="muted num">{stage.stage === 'check' ? 'Opening the finished file to confirm its text.' : `${stage.done} of ${stage.total} pages`}</p>
         </div>
         <p class="small muted">You can use other tabs now. Keep this panel open.</p>
         <Button onClick={() => abort.current?.abort()}>Pause</Button>
@@ -106,13 +111,13 @@ export function CaptureScreen({ project, refresh, home, edit, view, autoBuild, b
         {!s.running && s.problem?.code === 'closed' && <Button onClick={() => void chrome.tabs.create({ url: p.url })}>Open the flipbook</Button>}
         {!s.running && ['viewport', 'control', 'end'].includes(s.problem?.code ?? '') && <Button onClick={edit}>Change the setup</Button>}
         {!s.running && done > 0 && !all && <Button onClick={() => setEnding(true)}>{FINISH_LABEL}</Button>}
-        {!s.running && done > 0 && <div class="row wrap"><Button icon="grid" onClick={() => view('review')}>Review pages</Button>{!all && <Button icon="file" onClick={() => finish(true)}>PDF of pages so far</Button>}{all && <Button icon="plus" onClick={() => setTool('more')}>Capture more pages</Button>}{p.settings.view === 'single' && <Button onClick={() => setTool('split')}>Split pages in two</Button>}<Button onClick={backup}>Back up project</Button></div>}
+        {!s.running && done > 0 && <div class="row wrap"><Button icon="grid" onClick={() => view('review')}>Review pages</Button>{!all && <Button icon="file" onClick={() => finish(true)}>{kind} of pages so far</Button>}{all && <Button icon="plus" onClick={() => setTool('more')}>Capture more pages</Button>}{p.settings.view === 'single' && <Button onClick={() => setTool('split')}>Split pages in two</Button>}<Button onClick={backup}>Back up project</Button></div>}
       </main>
       <footer>
         {s.running
           ? <><Button kind="danger" onClick={() => setCancel(true)}>Cancel</Button><Button kind="primary" icon="pause" disabled={s.pausing} onClick={() => run.pause()}>Pause</Button></>
           : all
-            ? <Button kind="primary" icon="file" onClick={() => finish(false)}>Create PDF</Button>
+            ? <Button kind="primary" icon="file" onClick={() => finish(false)}>{word ? 'Create Word file' : 'Create PDF'}</Button>
             : <>{!done && !p.coverDone && <Button onClick={edit}>Back</Button>}<Button kind="primary" icon="play" onClick={start}>{done || p.coverDone ? 'Resume' : 'Start capture'}</Button></>}
       </footer>
       {s.question && (
@@ -143,12 +148,19 @@ export function ResultScreen({ project, view, restart, refresh, rebuild }: { pro
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   const [tool, setTool] = useState<'more' | 'rebuild' | 'split' | null>(null);
+  const [making, setMaking] = useState(false);
   const [doubt, setDoubt] = useState<string[]>([]);
   useEffect(() => { void db.getPdf(project.id).then(setPdf); void db.getPages(project.id).then((p) => setDoubt(p.filter((x) => isDoubtful(x.ocrResult)).map((x) => x.label))); }, [project]);
   if (!pdf) return <main><Note>Loading the PDF…</Note></main>;
   const v = pdf.verification;
   const attempt = (fn: () => Promise<unknown>) => async () => { setError(''); setSaved(''); try { await fn(); } catch (e) { setError(message(e)); } };
   const open = () => { const url = URL.createObjectURL(pdf.blob); void chrome.tabs.create({ url }); setTimeout(() => URL.revokeObjectURL(url), 600_000); };
+  const asWord = project.settings.format === 'docx', w = pdf.word;
+  const makeWord = attempt(async () => { setMaking(true); try { const next = await saveWordFile(project, pdf); setPdf(next); setSaved(`Word file saved: ${next.word!.path ?? 'Downloads folder'}`); } finally { setMaking(false); } });
+  const revealWord = async () => {
+    const [item] = w?.downloadId === undefined ? [] : await chrome.downloads.search({ id: w.downloadId });
+    if (item?.exists) chrome.downloads.show(item.id); else await makeWord();
+  };
   const reveal = attempt(async () => {
     const [item] = pdf.downloadId === undefined ? [] : await chrome.downloads.search({ id: pdf.downloadId });
     if (item?.exists) chrome.downloads.show(item.id); else setPdf(await savePdfFile(project, pdf));
@@ -156,24 +168,30 @@ export function ResultScreen({ project, view, restart, refresh, rebuild }: { pro
   return (
     <>
       <main>
-        <h2>{pdf.partial ? 'Your partial PDF is ready' : 'Your PDF is ready'}</h2>
-        {v.state === 'searchable' && <Note kind="ok">Checked: the text in this PDF can be searched.</Note>}
+        <h2>{asWord && !w ? 'The Word file is not saved yet' : `Your ${pdf.partial ? 'partial ' : ''}${asWord ? 'Word file' : 'PDF'} is ready`}</h2>
+        {asWord && !w && <Note kind="warn">Your pages are safe. Press Save as Word to try again.</Note>}
+        {asWord && w?.state === 'searchable' && <Note kind="ok">Checked: all recognized text is in the Word file.</Note>}
+        {asWord && w?.state === 'partial' && <Note kind="warn">Please check the Word file. Text is missing on page {few(w.failedPages)}.</Note>}
+        {asWord && w?.state === 'none' && <Note kind="bad">No text was found, so the Word file has only pictures.</Note>}
+        {!asWord && <>{v.state === 'searchable' && <Note kind="ok">Checked: the text in this PDF can be searched.</Note>}
         {v.state === 'partial' && <Note kind="warn">Most text can be searched. Not searchable: page {few(v.failedPages)}.</Note>}
-        {v.state === 'none' && <Note kind="bad">This PDF is not searchable. {v.failedPages.length ? 'Text recognition failed.' : 'No text was found on the pages.'}</Note>}
+        {v.state === 'none' && <Note kind="bad">This PDF is not searchable. {v.failedPages.length ? 'Text recognition failed.' : 'No text was found on the pages.'}</Note>}</>}
         <div class="card"><dl class="num">
           <dt>Pages captured</dt><dd>{pdf.pages}{project.hasCover ? ', with cover' : ''}</dd>
           <dt>Text recognition</dt><dd>{v.failedPages.length ? `${v.failedPages.length} failed` : 'Complete'}</dd>
           {v.textlessPages.length > 0 && <><dt>No text found</dt><dd>{few(v.textlessPages)}</dd></>}
           {doubt.length > 0 && <><dt>Doubtful text</dt><dd>{few(doubt)}</dd></>}
-          <dt>File size</dt><dd>{bytes(pdf.size)}</dd>
-          <dt>Location</dt><dd>{pdf.path ?? 'Not saved to disk yet'}</dd>
+          <dt>File size</dt><dd>{asWord && w ? bytes(w.size) : bytes(pdf.size)}</dd>
+          <dt>Location</dt><dd>{(asWord ? w?.path : pdf.path) ?? 'Not saved to disk yet'}</dd>
         </dl></div>
         {error && <Note kind="bad">{error}</Note>}
         {saved && <Note kind="ok">{saved}</Note>}
         <div class="two">
-          <Button kind="primary" icon="file" onClick={open}>Open PDF</Button>
+          {asWord && <Button kind="primary" icon={w ? 'folder' : 'file'} busy={making} onClick={revealWord}>{w ? 'Show Word file' : 'Save as Word'}</Button>}
+          <Button kind={asWord ? '' : 'primary'} icon="file" onClick={open}>Open PDF</Button>
           <Button onClick={() => setPreview(true)}>Preview PDF</Button>
-          <Button icon="folder" onClick={reveal}>{pdf.path ? 'Show in folder' : 'Save PDF'}</Button>
+          <Button icon="folder" onClick={reveal}>{pdf.path ? (asWord ? 'Show PDF' : 'Show in folder') : 'Save PDF'}</Button>
+          {!asWord && <Button icon="file" busy={making} onClick={makeWord}>Save as Word</Button>}
           <Button icon="text" onClick={attempt(async () => { const r = await saveText(project); setSaved(`Text saved: ${r.path ?? 'Downloads folder'}`); })}>Save text</Button>
           <Button icon="grid" onClick={() => view('review')}>Review pages</Button>
           <Button onClick={() => setTool('rebuild')}>Change and rebuild</Button>
@@ -253,7 +271,7 @@ export function ReviewScreen({ project, refresh, back }: { project: Project; ref
     <>
       <main>
         <div class="stack tight"><h2>Review pages</h2><p class="muted">Select a page to enlarge it or capture it again.</p></div>
-        {changed && <Note>A page has changed. Create the PDF again to use it.</Note>}
+        {changed && <Note>A page has changed. Create the file again to use it.</Note>}
         {flagged.length > 0 && <Note kind="warn">Please check: {flagged.slice(0, 12).map((p) => p.label).join(', ')}{flagged.length > 12 ? '…' : ''}.</Note>}
         {flagged.length > 0 && <label class="check"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.currentTarget.checked)} /><span>Show only pages to check</span></label>}
         <div class="pages">{shown.map((p) => (

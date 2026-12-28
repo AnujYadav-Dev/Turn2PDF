@@ -278,3 +278,17 @@ Approved by the user on 2026-12-27. Where this section differs from the ones abo
 | Sound, keep awake, early reading | On by default; each can be turned off. Keep awake uses the `power` permission |
 | Doubtful text | Confidence below 75, or more than 20% weak words |
 | Backup | One local file with images, text, PDF and setup. Every value is checked on restore, and a new project is created |
+
+## 17. Version 1.2: Word output
+
+| Topic | Decision |
+|---|---|
+| Choice | PDF (default) or Word (DOCX), in Settings and in Change and rebuild. A finished book can be saved in the other format without capturing again |
+| PDF record | Always built, also for Word projects, so Preview and Save PDF keep working |
+| Text | Paragraphs in reading order; words split at line ends are joined |
+| Headings | Up to three lines of text at least 1.4 times the usual height; 1.9 times gives the top level |
+| Pictures | Larger areas that differ from the paper and hold no recognized text. Placed before the next text below them |
+| Cover and pages without text | Kept as a full picture. Confirmed blank pages stay blank |
+| Page size | A4. Every book page starts on a new page |
+| Verification | The file is reopened; every page's letters must match the recognized words, and every picture must be present |
+| Not rebuilt | Columns, fonts, colours, tables, bold and italic |

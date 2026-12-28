@@ -12,7 +12,7 @@ body{margin:0;background:#4b5563;font-family:Georgia,serif;height:100vh;overflow
 </style>
 <div id="stage"></div><button id="p" class="nav" aria-label="Previous">‹</button><button id="n" class="nav" title="Next page 1">›</button>
 <script>
-// Options: load=ms, spread, cover, canvas, untrusted (ignore scripted clicks), last, disable (Next is off on the last page), blank=page, from=page
+// Options: load=ms, spread, cover, canvas, untrusted (ignore scripted clicks), last, disable (Next is off on the last page), blank=page, pic=page, from=page
 const q = new URLSearchParams(location.search), num = (k, d) => Number(q.get(k) ?? d);
 const spread = q.has('spread'), step = spread ? 2 : 1;
 let last = num('last', 40);
@@ -20,7 +20,7 @@ let at = num('from', q.has('cover') ? 0 : 1);
 document.body.classList.toggle('spread', spread);
 const WORDS = 'amber bridge candle desert engine forest garden harbor island jungle kitchen ladder magnet needle orange pencil quartz river silver tunnel umbrella valley window yellow zebra'.split(' ');
 const text = (n) => { const w = (i) => WORDS[(n * 7 + i * 3) % WORDS.length]; return [`Chapter ${n}`, `The ${w(1)} stood near the ${w(2)} while a ${w(3)} moved past the old ${w(4)}. Every ${w(5)} has a story, and this ${w(6)} is number ${n} in the book.`]; };
-const leaf = (n, r) => q.has('hindi') ? '<div class="leaf" style="font-family:Nirmala UI,Mangal"><h1>भारत की पुस्तक</h1>यह एक सुंदर पुस्तक है। इस पुस्तक में बहुत सारी कहानियाँ हैं।</div>' : n === 0 ? '<div class="leaf cover"><h1>The Sample Book</h1>A cover page for testing</div>' : n === num('blank', -1) ? '<div class="leaf"></div>' : `<div class="leaf ${r ? 'r' : ''}"><h1>${text(n)[0]}</h1>${text(n)[1]}</div>`;
+const leaf = (n, r) => q.has('hindi') ? '<div class="leaf" style="font-family:Nirmala UI,Mangal"><h1>भारत की पुस्तक</h1>यह एक सुंदर पुस्तक है। इस पुस्तक में बहुत सारी कहानियाँ हैं।</div>' : n === 0 ? '<div class="leaf cover"><h1>The Sample Book</h1>A cover page for testing</div>' : n === num('blank', -1) ? '<div class="leaf"></div>' : `<div class="leaf ${r ? 'r' : ''}"><h1>${text(n)[0]}</h1>${text(n)[1]}${n === num('pic', -1) ? '<div style="margin:30px 0;width:300px;height:180px;background:linear-gradient(135deg,#0ea5e9,#7c3aed)"></div>The picture above shows a sample landscape.' : ''}</div>`;
 const stage = document.getElementById('stage');
 let canvas;
 if (q.has('canvas')) { document.querySelectorAll('.nav').forEach((b) => b.remove()); canvas = document.createElement('canvas'); canvas.width = 800; canvas.height = 760; canvas.style.cssText = 'position:absolute;left:0;top:0'; document.body.append(canvas); }

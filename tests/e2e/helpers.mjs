@@ -106,6 +106,7 @@ export async function configure(panel, book, o) {
   if (o.pages) await panel.getByLabel('Pages to capture').fill(String(o.pages));
   else await panel.getByText('I don’t know the page count').click();
   if (o.spread) await option(panel, 'Two pages').click();
+  if (o.format) await option(panel, o.format).click();
   if (o.quality) await panel.getByLabel('PDF quality').selectOption(o.quality);
   if (o.language) await panel.getByLabel('Text language').selectOption(o.language);
   await o.shot?.('settings');
@@ -125,7 +126,7 @@ export const stored = (panel) => panel.evaluate(async () => {
   const pages = (await all('pages')).filter((p) => p.projectId === project.id), pdf = (await all('pdfs')).find((p) => p.projectId === project.id);
   const bytes = pdf && new Uint8Array(await pdf.blob.arrayBuffer());
   let bin = ''; if (bytes) for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  return { count: projects.length, partial: pdf?.partial, size: pdf?.size, project: { name: project.name, total: project.settings.totalPages, splitAt: project.settings.splitAt, status: project.status, completed: project.completed, method: project.nav.method }, verification: pdf?.verification, path: pdf?.path, pdf: bin && btoa(bin),
+  return { count: projects.length, partial: pdf?.partial, size: pdf?.size, project: { name: project.name, total: project.settings.totalPages, splitAt: project.settings.splitAt, status: project.status, completed: project.completed, method: project.nav.method }, verification: pdf?.verification, word: pdf?.word, path: pdf?.path, pdf: bin && btoa(bin),
     pages: pages.map((p) => ({ index: p.index, w: p.width, h: p.height, flags: p.flags, label: p.label, half: p.half, pars: new Set(p.ocrResult?.lines.map((l) => l.par)).size, text: p.ocrResult?.words.map((w) => w.text).join(' ') })) };
 });
 

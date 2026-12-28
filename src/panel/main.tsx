@@ -16,7 +16,7 @@ const applyTheme = () => { document.documentElement.dataset.theme = prefs.theme 
 dark.addEventListener('change', applyTheme);
 
 const STATUS: Record<Project['status'], [string, string]> = {
-  draft: ['Setup', ''], ready: ['Ready', ''], capturing: ['Capturing', ''], paused: ['Paused', 'warn'], processing: ['Creating PDF', ''], complete: ['Complete', 'ok'],
+  draft: ['Setup', ''], ready: ['Ready', ''], capturing: ['Capturing', ''], paused: ['Paused', 'warn'], processing: ['Creating file', ''], complete: ['Complete', 'ok'],
 };
 type View = 'home' | 'settings' | 'project' | 'review' | 'result';
 
@@ -68,7 +68,7 @@ function App() {
           {error && <Note kind="bad">{error}</Note>}
           {!projects.length && <p class="muted">Open a flipbook you are allowed to copy, then start a new capture. Your pages stay on this computer.</p>}
           {active.length > 0 && <section class="stack tight"><h3>Recent projects</h3><div class="card list">{active.map(row)}</div></section>}
-          {finished.length > 0 && <section class="stack tight"><h3>Completed PDFs</h3><div class="card list">{finished.map(row)}</div></section>}
+          {finished.length > 0 && <section class="stack tight"><h3>Completed books</h3><div class="card list">{finished.map(row)}</div></section>}
         </main>
       )}
       {view === 'settings' && <SettingsScreen />}
@@ -81,7 +81,7 @@ function App() {
       {restoring && <RestoreDialog file={restoring} onClose={() => setRestoring(null)} onDone={async () => { setRestoring(null); await refresh(); }} />}
       {removing && (
         <Dialog title="Delete this project?" onClose={() => setRemoving(null)}>
-          <p>“{removing.name}” and its {removing.completed} saved pages will be removed. PDFs in your Downloads folder stay. This cannot be undone.</p>
+          <p>“{removing.name}” and its {removing.completed} saved pages will be removed. Files in your Downloads folder stay. This cannot be undone.</p>
           <div class="end"><Button onClick={() => setRemoving(null)}>Cancel</Button><Button kind="danger" icon="trash" onClick={async () => { await db.deleteProject(removing.id); resetRun(removing.id); setRemoving(null); await refresh(); }}>Delete</Button></div>
         </Dialog>
       )}
@@ -150,15 +150,15 @@ function SettingsScreen() {
     <main>
       <div class="card"><Options legend="Theme" name="theme" value={t} items={[{ id: 'system', label: 'System' }, { id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }]} onPick={(v) => { setPref('theme', v); setT(v); applyTheme(); }} /></div>
       <section class="stack tight"><h3>During capture</h3><div class="card stack">
-        {toggle('sound', 'Play a sound', 'When an answer is needed, and when the PDF is ready.')}
-        {toggle('awake', 'Keep the computer awake', 'Only while capturing or making a PDF.')}
-        {toggle('readEarly', 'Read text during capture', 'The PDF is ready sooner. Turn off on a slow computer.')}
+        {toggle('sound', 'Play a sound', 'When an answer is needed, and when your file is ready.')}
+        {toggle('awake', 'Keep the computer awake', 'Only while capturing or making a file.')}
+        {toggle('readEarly', 'Read text during capture', 'Your file is ready sooner. Turn off on a slow computer.')}
       </div></section>
       <section class="stack tight"><h3>Saved site setups</h3>
         {setups.length ? <div class="card list">{setups.map((s) => <div class="item" key={s.origin}><span class="grow clip">{new URL(s.origin).host}</span><Button kind="quiet icon" icon="trash" aria-label={`Forget setup for ${s.origin}`} onClick={async () => { await db.deleteSetup(s.origin); await load(); }} /></div>)}</div> : <p class="muted">A setup is saved after you confirm a preview.</p>}
       </section>
       {sites.length > 0 && <section class="stack tight"><h3>Sites with extra access</h3><div class="card list">{sites.map((o) => <div class="item" key={o}><span class="grow clip">{o}</span><Button kind="quiet" onClick={async () => { await chrome.permissions.remove({ origins: [o] }).catch(() => {}); await load(); }}>Remove</Button></div>)}</div></section>}
-      <p class="muted row"><Icon name="info" /><span class="grow">Pages, text and PDFs stay on this computer. They use {bytes(used)}.</span></p>
+      <p class="muted row"><Icon name="info" /><span class="grow">Pages, text and files stay on this computer. They use {bytes(used)}.</span></p>
     </main>
   );
 }
